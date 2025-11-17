@@ -1,0 +1,85 @@
+@startuml
+title "Диаграмма контейнеров интернет-банка Стандарт"
+
+top to bottom direction
+
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+System_Boundary(absBoundary, "Контур АБС") {
+    Container(abs, "АБС", "Автоматизированная банковская система")
+    ContainerDb(absDb, "DB", "Oracle")
+    Container(absQueue, "Queue", "Kafka")
+}
+
+
+Boundary(internetBankBoundaryNet, "Контур интернет-банка") {
+
+    System_Boundary(internetBankBoundary, "ЦОД1") {
+        Container(internetBankGateway, "Gateway", "NGINX")
+        Container_Boundary(internetBankMonolithBoundary, "Монолит") {
+            Container(internetBankMonolith, "Монолит", "ASP.NET")
+            ContainerDb(internetBankMonolithDb, "DB monolith", "MS SQL")
+        }
+
+        Container_Boundary(internetBankDepositBoundary, "Микросервис депозитов") {
+            Container(internetBankDeposit, "API", "Java Spring")
+            Container(internetBankDepositUpdater, "Сервис интеграций", "Java Spring, Kafka")
+            Container(internetBankDepositQueue, "Очередь", "Kafka")
+            ContainerDb(internetBankDepositDb, "DB deposit", "PostgreSQL master")
+        }
+    }
+
+
+    System_Boundary(internetBankBoundary2, "ЦОД2") {
+        Container(internetBankGateway2, "Gateway", "NGINX")
+        Container_Boundary(internetBankDepositBoundary2, "Микросервис депозитов") {
+            Container(internetBankDeposit2, "Микросервис депозитов", "Java Spring")
+            ContainerDb(internetBankDepositDb2, "DB deposit", "PostgreSQL slave")
+            Container(internetBankDepositUpdater2, "Сервис интеграций", "Java Spring, Kafka - standby")
+            Container(internetBankDepositQueue2, "Очередь", "Kafka - standby")
+        }
+    }
+
+}
+
+
+System_Ext(site, "Сайт", "Корпоративный сайт банка")
+System_Ext(crm, "CRM", "Внутренний кол-центр")
+System_Ext(sms, "СМС-сервис", "Внешний сервис отправки СМС")
+
+
+' АБС
+Rel(internetBankDeposit, abs, "Создает заявку на депозит", "API HTTPS")
+Rel(abs, sms, "Отправляет СМС с подтверждением", "API")
+Rel(abs, absDb, "", "")
+Rel(absDb, absQueue, "Обновление данных", "В которых заинтересованы подписчики")
+Rel(crm, abs, "Передает заявку", "API HTTPS")
+
+Rel(absQueue, internetBankDepositUpdater, "Обновление данных")
+
+
+' Интернет-банк ЦОД1
+Rel(internetBankGateway, internetBankMonolith, "HTTPS")
+Rel(internetBankGateway, internetBankDeposit, "HTTPS")
+Rel(internetBankMonolith, internetBankMonolithDb, "")
+Rel(internetBankMonolithDb, internetBankDepositDb, "Обновление словарей")
+Rel(internetBankDeposit, internetBankDepositDb, "")
+Rel(internetBankDepositDb, internetBankDepositDb2, "Replication")
+
+Rel(internetBankDepositUpdater, internetBankDepositDb, "Обновление данных")
+Rel(internetBankDepositDb, internetBankDepositQueue, "Обновление данных")
+Rel(internetBankDepositQueue, crm, "Обновление ставок")
+Rel(internetBankDepositQueue, site, "Обновление ставок")
+
+' ЦОД2
+Rel(internetBankGateway2, internetBankMonolith, "HTTPS")
+Rel(internetBankGateway2, internetBankDeposit2, "HTTPS")
+Rel(internetBankDeposit2, internetBankDepositDb2, "")
+Rel(internetBankDepositUpdater2, internetBankDepositDb2, "Обновление данных")
+Rel(internetBankDepositDb2, internetBankDepositQueue2, "Обновление данных")
+
+
+
+@enduml
+
+
