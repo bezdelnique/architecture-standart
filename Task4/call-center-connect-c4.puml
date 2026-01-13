@@ -1,0 +1,53 @@
+@startuml
+
+title "Диаграмма контейнеров. Обновление данных о ставках для кол-центра "
+
+top to bottom direction
+
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+Person(callCenterEmployee, "Менеджер кол-центра", "Консультирует клиентов")
+Person(extCallCenterEmployee, "Менеджер внешнего кол-центра", "Консультирует клиентов")
+
+
+System_Boundary(absBoundary, "Контур АБС") {
+    ContainerDb(absDb, "DB", "Oracle")
+    Container(absQueue, "Queue", "Kafka")
+}
+
+
+Boundary(internetBankBoundaryNet, "Контур интернет-банка") {
+
+    System_Boundary(internetBankBoundary, "ЦОД1") {
+        Container_Boundary(internetBankDepositBoundary, "Микросервис депозитов") {
+            Container(internetBankDepositUpdater, "Сервис интеграций", "Java Spring, Kafka")
+            Container(internetBankDepositQueue, "Очередь", "Kafka")
+            ContainerDb(internetBankDepositDb, "DB deposit", "PostgreSQL master")
+        }
+    }
+
+}
+
+
+System_Ext(crm, "CRM", "Внутренний кол-центр")
+System_Ext(extCallCenter, "Внешний кол-центр")
+
+Rel(callCenterEmployee, crm, "Принимает звонок", "Консультирует по ставкам")
+Rel(extCallCenterEmployee, extCallCenter, "Принимает звонок", "Консультирует по ставкам")
+
+' АБС
+Rel(absDb, absQueue, "Обновление данных", "В которых заинтересованы подписчики")
+Rel(absQueue, internetBankDepositUpdater, "Обновление ставок")
+
+
+' Интернет-банк ЦОД1
+Rel(internetBankDepositUpdater, internetBankDepositDb, "Обновление данных")
+Rel(internetBankDepositDb, internetBankDepositQueue, "Обновление данных")
+Rel(internetBankDepositUpdater, crm, "Обновление ставок", "API")
+Rel(internetBankDepositUpdater, extCallCenter, "Обновление ставок", "SFTP")
+
+Rel(internetBankDepositQueue, internetBankDepositUpdater, "Обновление внешних сервисов")
+
+
+
+@enduml

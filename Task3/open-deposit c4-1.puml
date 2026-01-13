@@ -1,0 +1,60 @@
+@startuml
+
+title "Диаграмма контекста банка Стандарт"
+
+top to bottom direction
+
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+Person(client, "Клиент", "Открывает депозит через интернет-банк")
+Person(user, "Пользователь", "Подает заявку через сайт")
+Person(callCenterEmployee, "Менеджер кол-центра", "Обрабатывает заявки из CRM")
+
+
+System_Boundary(absBoundary, "Контур АБС") {
+    Container(abs, "АБС", "Автоматизированная банковская система")
+    Person(depositEmployee, "Сотрудник депозитов", "Обрабатывает заявки, просматривает ставки")
+    Person(creditEmployee, "Сотрудник кредитов", "Управляет ставками, рассчитывает специальные ставки для клиентов")
+}
+
+
+Boundary(internetBankBoundaryNet, "Контур интернет-банка") {
+
+    System_Boundary(internetBankBoundary, "ЦОД1") {
+        Container(internetBankMonolith, "Монолит", "ASP.NET")
+        Container(internetBankDeposit, "Микросервис депозитов", "Java Spring")
+    }
+
+
+    System_Boundary(internetBankBoundary2, "ЦОД2") {
+        Container(internetBankDeposit2, "Микросервис депозитов", "Java Spring")
+    }
+
+}
+
+
+System(site, "Сайт", "Корпоративный сайт банка")
+System(crm, "CRM", "Внутренний кол-центр")
+System_Ext(sms, "СМС-сервис", "Внешний сервис отправки СМС")
+
+
+Rel(client, internetBankBoundaryNet, "Открывает депозит", "HTTPS")
+Rel(user, site, "Подает заявку на депозит", "HTTPS")
+Rel(site, crm, "Отправляет заявку", "API HTTPS")
+Rel(callCenterEmployee, crm, "Первичная обработка заявок", "")
+
+
+' АБС
+Rel(internetBankDeposit, abs, "Создает заявку на депозит", "API HTTPS")
+Rel(internetBankDeposit2, abs, "Создает заявку на депозит", "API HTTPS")
+Rel(abs, sms, "Отправляет СМС с подтверждением", "API")
+Rel(crm, abs, "Передает заявку", "API HTTPS")
+
+Rel(depositEmployee, abs, "Обработка заявок \ открытие депозита \ отправка смс", "Внутренний workflow")
+Rel(creditEmployee, abs, "Обновляет ставку", "Внутренний workflow")
+
+
+' Интернет-банк
+@enduml
+
+
